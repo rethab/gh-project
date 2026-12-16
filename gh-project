@@ -91,14 +91,17 @@ create_card() {
   local web="$1"
   shift
   local title=$*
-  local issue issue_id issue_url
+  local issue issue_id issue_url l
+  local -a label_list fields=(-f "title=$title")
 
   if [[ -n $label ]]; then
-    label="\"${label//,/\",\"}\""
+    IFS=',' read -ra label_list <<< "$label"
+    for l in "${label_list[@]}"; do
+      fields+=(-f "labels[]=$l")
+    done
   fi
 
-  issue_payload="{\"title\": \"$title\", \"labels\": [$label]}"
-  issue=$(echo "$issue_payload" | gh api "/repos/${owner}/${issue_repo}/issues" --input - --jq '[.id, .html_url] | @tsv')
+  issue=$(gh api "/repos/${owner}/${issue_repo}/issues" "${fields[@]}" --jq '[.id, .html_url] | @tsv')
   IFS=$'\t' read -r issue_id issue_url <<< "$issue"
 
   gh api --preview inertia "/projects/columns/${column_id}/cards" -F content_id="$issue_id" -f content_type=Issue --silent

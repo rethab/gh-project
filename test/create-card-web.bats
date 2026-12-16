@@ -5,6 +5,7 @@
 setup() {
   cli="$BATS_TEST_DIRNAME/../gh-project"
   export GH_CALL="$BATS_TEST_TMPDIR/gh-call"
+  export GH_ISSUE_ARGS="$BATS_TEST_TMPDIR/gh-issue-args"
   export PATH="$BATS_TEST_TMPDIR:$PATH"
   unset FAIL_CARD
   cat > "$BATS_TEST_TMPDIR/gh" <<'EOF'
@@ -12,7 +13,7 @@ setup() {
 case "$1 $2" in
   'api /repos/example/tools/issues')
     printf 'issue\n' >> "$GH_CALL"
-    cat > /dev/null
+    printf '%s\n' "$@" > "$GH_ISSUE_ARGS"
     [[ "${*: -1}" == '[.id, .html_url] | @tsv' ]] || exit 99
     printf '123\thttps://github.com/example/tools/issues/45\n'
     ;;
@@ -55,6 +56,22 @@ EOF
   [ "$status" -eq 17 ]
   [[ "$output" == *"card creation failed"* ]]
   [ "$(cat "$GH_CALL")" = $'issue\ncard' ]
+}
+
+@test "create-card passes title and labels as fields so quotes survive" {
+  run bash "$cli" create-card --owner example --column 7 --issue-repository tools \
+    --title 'Say "hi" \ bye' --label 'bug,help wanted'
+  [ "$status" -eq 0 ]
+  grep -Fxq 'title=Say "hi" \ bye' "$GH_ISSUE_ARGS"
+  grep -Fxq 'labels[]=bug' "$GH_ISSUE_ARGS"
+  grep -Fxq 'labels[]=help wanted' "$GH_ISSUE_ARGS"
+  ! grep -q -- '--input' "$GH_ISSUE_ARGS"
+}
+
+@test "create-card sends no labels field when none are given" {
+  run bash "$cli" "${args[@]}"
+  [ "$status" -eq 0 ]
+  ! grep -q '^labels' "$GH_ISSUE_ARGS"
 }
 
 @test "create-card help documents the browser flag" {
