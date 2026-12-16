@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+# From the repository root: bats test/create-card-web.bats
+
 setup() {
   cli="$BATS_TEST_DIRNAME/../gh-project"
   export GH_CALL="$BATS_TEST_TMPDIR/gh-call"
@@ -11,12 +13,8 @@ case "$1 $2" in
   'api /repos/example/tools/issues')
     printf 'issue\n' >> "$GH_CALL"
     cat > /dev/null
-    case "${*: -1}" in
-      '.id') printf '123\n' ;;
-      '[.id, .html_url] | @tsv')
-        printf '123\thttps://github.com/example/tools/issues/45\n' ;;
-      *) exit 99 ;;
-    esac
+    [[ "${*: -1}" == '[.id, .html_url] | @tsv' ]] || exit 99
+    printf '123\thttps://github.com/example/tools/issues/45\n'
     ;;
   'api --preview')
     [[ "$4" == /projects/columns/7/cards && "$6" == content_id=123 ]] || exit 99
@@ -24,9 +22,6 @@ case "$1 $2" in
     if [[ "${FAIL_CARD:-}" == 1 ]]; then
       echo 'card creation failed' >&2
       exit 17
-    fi
-    if [[ "${*: -1}" == '.content_url' ]]; then
-      printf 'https://api.github.com/repos/example/tools/issues/45\n'
     fi
     ;;
   'issue view')
