@@ -88,18 +88,25 @@ create_card() {
   shift
   local label="$1"
   shift
+  local web="$1"
+  shift
   local title=$*
+  local issue issue_id issue_url
 
   if [[ -n $label ]]; then
     label="\"${label//,/\",\"}\""
   fi
 
   issue_payload="{\"title\": \"$title\", \"labels\": [$label]}"
-  issue_id=$(echo "$issue_payload" | gh api "/repos/${owner}/${issue_repo}/issues" --input - --jq '.id')
+  issue=$(echo "$issue_payload" | gh api "/repos/${owner}/${issue_repo}/issues" --input - --jq '[.id, .html_url] | @tsv')
+  IFS=$'\t' read -r issue_id issue_url <<< "$issue"
 
-  content_url=$(gh api --preview inertia "/projects/columns/${column_id}/cards" -F content_id="$issue_id" -f content_type=Issue --jq '.content_url')
+  gh api --preview inertia "/projects/columns/${column_id}/cards" -F content_id="$issue_id" -f content_type=Issue --silent
 
-  echo "$content_url" | sed s/api.// | sed s-repos/--
+  printf '%s\n' "$issue_url"
+  if [[ "$web" == true ]]; then
+    gh issue view "$issue_url" --web
+  fi
 }
 
 create_card_help() {
@@ -116,6 +123,7 @@ create_card_help() {
   printf "  -r, --issue-repository name\tName of the repository in which to create the issue\n"
   printf "  -l, --label string\t\tAdd labels by name. Separate multiple labels with a comma\n"
   printf "  -t, --title string\t\tTitle of the card\n"
+  printf "  -w, --web\t\t\tOpen the new issue in the browser after creating the card\n"
   echo ""
   echo "INHERITED FLAGS"
   echo "  --help Show help for command"
@@ -278,6 +286,7 @@ case "$cmd" in
   create-card)
     owner='{owner}'
     labels=''
+    web=false
     while [ "${1:-}" != "" ]; do
         case "$1" in
             -o|--owner)
@@ -300,6 +309,10 @@ case "$cmd" in
                 title="$2"
                 shift 2 || require_arg "title"
                 ;;
+            -w|--web)
+                web=true
+                shift
+                ;;
             -h|--help)
                 create_card_help
                 exit 0
@@ -315,7 +328,7 @@ case "$cmd" in
     [[ -z "$column_id" ]] && { echo "Missing column"; exit 1; }
     [[ -z "$issue_repository" ]] && { echo "Missing issue-repository"; exit 1; }
     [[ -z "$title" ]] && { echo "Missing title"; exit 1; }
-    create_card "$owner" "$column_id" "$issue_repository" "$labels" "$title"
+    create_card "$owner" "$column_id" "$issue_repository" "$labels" "$web" "$title"
     ;;
   move-card)
     while [ "${1:-}" != "" ]; do
