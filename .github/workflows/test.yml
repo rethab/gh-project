@@ -8,3 +8,5 @@ jobs:
       - uses: actions/setup-node@v2
       - run: shellcheck gh-project
       - run: npx prettier --check .
+      - run: sudo apt-get update && sudo apt-get install -y bats
+      - run: bats test/
